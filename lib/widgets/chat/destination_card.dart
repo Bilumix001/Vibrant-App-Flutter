@@ -9,6 +9,7 @@ import '../../providers/map_focus_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/text_normalize.dart';
+import '../destination_actions.dart';
 
 /// Lugares de [fuentes] que existen en la BD y que el texto menciona.
 List<DestinationModel> lugaresMencionados({
@@ -127,7 +128,8 @@ class DestinationCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, color: tenue, size: 20),
+                const SizedBox(width: 6),
+                DestinationActionIcons(destination: destino, size: 30),
               ],
             ),
           ),

@@ -143,6 +143,8 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
     // Al salir del chat no se sigue escuchando el micrófono en segundo plano
     _convCtrl.stop();
     _chatNotifier.cancelRecording();
+    // Ni la respuesta en curso ni un audio pendiente siguen sonando fuera del chat
+    _chatNotifier.stopAudio();
     _chatController.dispose();
     super.dispose();
   }

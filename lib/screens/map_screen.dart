@@ -13,6 +13,7 @@ import '../models/destination_model.dart';
 import '../providers/destination_provider.dart';
 import '../providers/map_focus_provider.dart';
 import '../providers/theme_provider.dart';
+import '../widgets/destination_actions.dart';
 
 // ── PALETA ────────────────────────────────────────────
 const _greenDark   = Color(0xFF047857);
@@ -168,6 +169,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               _filterOnlyTop15 = localOnlyTop15;
             });
             Navigator.pop(context);
+            // Encuadra el mapa en los lugares que quedaron visibles
+            if (_hasActiveFilters) {
+              _fitTo(_applyFilters(ref.read(destinationProvider).destinations));
+            }
           },
           onClear: () => setModal(() {
             localDept      = null;
@@ -180,12 +185,49 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     );
   }
 
-  void _clearFilters() => setState(() {
-    _filterDept      = null;
-    _filterMinRating = null;
-    _filterWithRoute = false;
-    _filterOnlyTop15 = false;
-  });
+  void _clearFilters() {
+    setState(() {
+      _filterDept      = null;
+      _filterMinRating = null;
+      _filterWithRoute = false;
+      _filterOnlyTop15 = false;
+    });
+    try {
+      _mapController.move(_peruCenter, _initialZoom);
+    } catch (_) {}
+  }
+
+  /// Destinos que cumplen los filtros activos.
+  List<DestinationModel> _applyFilters(List<DestinationModel> all) {
+    return all.where((d) {
+      if (_filterDept != null && d.department != _filterDept) return false;
+      if (_filterMinRating != null && (d.googleRating ?? 0) < _filterMinRating!) {
+        return false;
+      }
+      if (_filterWithRoute && !d.hasRoute) return false;
+      if (_filterOnlyTop15 && !d.isTop15) return false;
+      return true;
+    }).toList();
+  }
+
+  /// Mueve la cámara para que se vean todos [dests].
+  void _fitTo(List<DestinationModel> dests) {
+    if (dests.isEmpty) return;
+    try {
+      if (dests.length == 1) {
+        _mapController.move(
+            LatLng(dests.first.latitude, dests.first.longitude), 12);
+        return;
+      }
+      _mapController.fitCamera(CameraFit.coordinates(
+        coordinates: [for (final d in dests) LatLng(d.latitude, d.longitude)],
+        padding: const EdgeInsets.fromLTRB(48, 90, 48, 220),
+        maxZoom: 13,
+      ));
+    } catch (e) {
+      debugPrint('No se pudo encuadrar el mapa: $e');
+    }
+  }
 
   Color _hexToColor(String hex) {
     try {
@@ -249,23 +291,19 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       ..sort();
 
     // ── Aplicar filtros ───────────────────────────────
-    var filteredDests = destState.destinations.toList();
-    if (_filterDept != null) {
-      filteredDests = filteredDests
-          .where((d) => d.department == _filterDept)
-          .toList();
-    }
-    if (_filterMinRating != null) {
-      filteredDests = filteredDests
-          .where((d) => (d.googleRating ?? 0) >= _filterMinRating!)
-          .toList();
-    }
-    if (_filterWithRoute) {
-      filteredDests = filteredDests.where((d) => d.hasRoute).toList();
-    }
-    if (_filterOnlyTop15) {
-      filteredDests = filteredDests.where((d) => d.isTop15).toList();
-    }
+    final filteredDests = _applyFilters(destState.destinations);
+
+    // ── Marcadores visibles: con filtros, solo los filtrados
+    // (el seleccionado siempre se ve, p. ej. si viene del chat) ──
+    final visibles = _hasActiveFilters
+        ? [
+            ...filteredDests,
+            if (_selected != null && !filteredDests.any((d) => d.id == _selected!.id))
+              _selected!,
+          ]
+        : destState.destinations;
+    final markerTop15 = visibles.where((d) => d.isTop15).toList();
+    final markerRest  = visibles.where((d) => !d.isTop15).toList();
 
     return Container(
       color: isDark ? const Color(0xFF111D18) : const Color(0xFFE4F4EC),
@@ -303,7 +341,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
               // Marcadores normales (no top15)
               MarkerLayer(
-                markers: restDests.map((dest) {
+                markers: markerRest.map((dest) {
                   final isSelected = _selected?.id == dest.id;
                   final size = isSelected ? _selectedSize : _normalSize;
                   return Marker(
@@ -342,7 +380,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
               // Marcadores top15
               MarkerLayer(
-                markers: top15.map((dest) {
+                markers: markerTop15.map((dest) {
                   final isSelected = _selected?.id == dest.id;
                   final size     = isSelected ? _selectedSize : _popularSize;
                   final iconSize = isSelected ? _selectedIconSize : _popularIconSize;
@@ -1246,14 +1284,23 @@ class _TopDestCard extends StatelessWidget {
                   top: Radius.circular(16)),
               child: SizedBox(
                 height: 112, width: double.infinity,
-                child: dest.imageUrl.isNotEmpty
-                    ? Image.network(
-                        dest.imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            const _ImgPlaceholder(),
-                      )
-                    : const _ImgPlaceholder(),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    dest.imageUrl.isNotEmpty
+                        ? Image.network(
+                            dest.imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const _ImgPlaceholder(),
+                          )
+                        : const _ImgPlaceholder(),
+                    Positioned(
+                      top: 6, right: 6,
+                      child: DestinationActionIcons(destination: dest, size: 28),
+                    ),
+                  ],
+                ),
               ),
             ),
             Padding(
@@ -1683,8 +1730,10 @@ class _DestinationCard extends StatelessWidget {
                 ],
               ]),
             ],
+            const SizedBox(height: 12),
+            DestinationActionButtons(destination: destination, isDark: isDark),
             if (onToggleRoute != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               GestureDetector(
                 onTap: onToggleRoute,
                 child: AnimatedContainer(

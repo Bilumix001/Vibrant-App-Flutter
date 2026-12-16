@@ -66,6 +66,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// Cambia cada vez que se abre otra conversación: las respuestas que
   /// sigan llegando de la conversación anterior se descartan.
   int _generation = 0;
+  /// Cambia cada vez que se detiene el audio: un TTS que todavía se estaba
+  /// descargando ya no se reproduce (p. ej. si el usuario salió del chat).
+  int _audioGen = 0;
   bool _recorderBusy = false;
 
   ChatNotifier() : super(const ChatState());
@@ -198,11 +201,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
   }
 
   Future<void> _playTts(String texto, {RequestTimer? timer}) async {
+    final gen = _audioGen;
     try {
       state = state.copyWith(isPlayingAudio: true);
       final path = await _ttsService.getAudioPath(texto);
       timer?.mark('tts_archivo_listo');
-      if (!mounted) return;
+      if (!mounted || gen != _audioGen) return;
       await AudioFocus.claim(_audioPlayer);
       await _audioPlayer.setFilePath(path);
       timer?.mark('tts_reproduccion_iniciada');
@@ -227,9 +231,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
   Future<void> stopAudio() => _stopAudio();
 
   Future<void> _stopAudio() async {
+    _audioGen++;
     try {
       await _audioPlayer.stop();
     } catch (_) {}
+    if (mounted && state.isPlayingAudio) {
+      state = state.copyWith(isPlayingAudio: false);
+    }
   }
 
   // ── Grabación (botón de micrófono) ──────────────────

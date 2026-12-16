@@ -2,6 +2,7 @@ import 'package:demo/models/destination_model.dart';
 import 'package:demo/utils/date_labels.dart';
 import 'package:demo/utils/text_normalize.dart';
 import 'package:demo/widgets/chat/destination_card.dart';
+import 'package:demo/widgets/destination_actions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 DestinationModel _dest(int id, String name) => DestinationModel.fromJson({
@@ -59,6 +60,17 @@ void main() {
         lugaresMencionados(texto: 'Machu Picchu', fuentes: const [], porNombre: porNombre),
         isEmpty,
       );
+    });
+  });
+
+  group('acciones de destino', () {
+    test('coordenadas y enlace de Google Maps', () {
+      final d = _dest(1, 'Machu Picchu');
+      expect(coordenadasDe(d), '-13.160000, -72.540000');
+      final uri = googleMapsUri(d);
+      expect(uri.host, 'www.google.com');
+      expect(uri.queryParameters['query'], '-13.16,-72.54');
+      expect(uri.queryParameters.containsKey('query_place_id'), isFalse);
     });
   });
 }

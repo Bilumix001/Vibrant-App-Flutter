@@ -48,6 +48,7 @@ dependencies:
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
   provider: ^6.1.5           # Lo usa flutter_chat_ui (altura de la barra de escribir)
+  url_launcher: ^6.3.3
 
 dependency_overrides:
   record_linux: 1.3.0
