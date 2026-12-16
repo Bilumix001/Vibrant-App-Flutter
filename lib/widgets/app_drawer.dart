@@ -1,7 +1,7 @@
 // lib/widgets/app_drawer.dart  (NUEVO)
 // Drawer lateral compartido por todas las pantallas post-login.
 // Incluye: info de usuario, acceso rápido a las últimas 5 conversaciones,
-// acceso al mapa, toggle de tema y cerrar sesión.
+// acceso al mapa, toggle de tema, cerrar sesión y eliminar cuenta.
 
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -77,7 +77,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ChatScreenNew()),
-    );
+    ).then((_) => ref.read(conversationProvider.notifier).load());
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
@@ -103,6 +103,41 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     if (confirmed == true && context.mounted) {
       await ref.read(authProvider.notifier).logout();
     }
+  }
+
+  // ── ELIMINAR CUENTA ─────────────────────────────────
+  // Paso 1: advertencia. Paso 2: confirmar con la contraseña.
+  Future<void> _confirmDeleteAccount(BuildContext context) async {
+    final continuar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Eliminar cuenta'),
+        content: const Text(
+          'Se eliminarán para siempre tu cuenta, tus conversaciones y todos '
+          'tus mensajes. Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+    if (continuar != true || !context.mounted) return;
+
+    // Si se elimina, AuthNotifier cierra la sesión y main.dart vuelve al login
+    await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const _DeleteAccountDialog(),
+    );
   }
 
   @override
@@ -369,6 +404,29 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                             ],
                           ),
                         ),
+
+                        const SizedBox(height: 14),
+
+                        // ── ELIMINAR CUENTA ──────────────────────────
+                        GestureDetector(
+                          onTap: () => _confirmDeleteAccount(context),
+                          child: Row(
+                            children: [
+                              Text(
+                                'Eliminar cuenta',
+                                style: TextStyle(
+                                  color: Colors.redAccent.withValues(alpha: 0.8),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(Icons.delete_forever_outlined,
+                                  color: Colors.redAccent.withValues(alpha: 0.8),
+                                  size: 17),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -426,6 +484,97 @@ class _DrawerPill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ── DIÁLOGO: CONFIRMAR CON CONTRASEÑA ─────────────────
+class _DeleteAccountDialog extends ConsumerStatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  ConsumerState<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
+  final _passwordCtrl = TextEditingController();
+  bool _obscure = true;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final password = _passwordCtrl.text;
+    if (password.isEmpty) {
+      setState(() => _error = 'Escribe tu contraseña.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final error = await ref.read(authProvider.notifier).deleteAccount(password);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        _loading = false;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text('Confirma con tu contraseña'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Para eliminar tu cuenta escribe tu contraseña.'),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _passwordCtrl,
+            obscureText: _obscure,
+            autofocus: true,
+            enabled: !_loading,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: 'Contraseña',
+              errorText: _error,
+              errorMaxLines: 3,
+              suffixIcon: IconButton(
+                icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _loading ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        TextButton(
+          onPressed: _loading ? null : _submit,
+          style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+          child: _loading
+              ? const SizedBox(
+                  width: 18, height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Eliminar definitivamente'),
+        ),
+      ],
     );
   }
 }

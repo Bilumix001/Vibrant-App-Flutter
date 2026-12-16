@@ -10,6 +10,8 @@ void main() {
   runApp(const ProviderScope(child: MyApp()));
 }
 
+final _navigatorKey = GlobalKey<NavigatorState>();
+
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
@@ -18,7 +20,16 @@ class MyApp extends ConsumerWidget {
     final authState = ref.watch(authProvider);
     final isDark    = ref.watch(themeProvider);
 
+    // Al cerrar sesión, expirar o eliminar la cuenta se cierran las pantallas
+    // y diálogos abiertos encima (chat, drawer...) para mostrar el login.
+    ref.listen<AuthState>(authProvider, (prev, next) {
+      if (prev?.isAuthenticated == true && !next.isAuthenticated) {
+        _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      }
+    });
+
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       theme:     _buildTheme(false), // light
       darkTheme: _buildTheme(true),  // dark

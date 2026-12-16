@@ -235,6 +235,38 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         ),
                       ),
 
+                      // Aviso informativo (p. ej. cuenta eliminada)
+                      if (authState.notice != null) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _greenBright.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: _greenBright.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle_outline,
+                                  color: _greenBright, size: 15),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  authState.notice!,
+                                  style: TextStyle(
+                                    color: _textMain(isDark)
+                                        .withValues(alpha: 0.8),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
                       // Error
                       if (authState.error != null) ...[
                         const SizedBox(height: 14),

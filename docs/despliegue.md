@@ -47,9 +47,16 @@ Antes de buildear para release, actualiza `lib/config/app_config.dart`:
 
 ```dart
 class AppConfig {
-  static const String baseUrl = 'https://tu-dominio.com';
+  static const String baseUrl = 'http://54.90.138.139';   // actual (sin HTTPS)
+  // static const String baseUrl = 'https://tu-dominio.com'; // cuando haya dominio
 }
 ```
+
+**HTTP sin cifrar (temporal):** Android bloquea HTTP por defecto. Mientras el
+servidor no tenga dominio, `android/app/src/main/res/xml/network_security_config.xml`
+permite HTTP **solo** hacia `54.90.138.139` (y `10.0.2.2`/`localhost` para
+desarrollo). Si usas el backend en otra IP de tu red local, agrégala ahí.
+Cuando haya HTTPS, cambia `baseUrl` y quita la IP de ese archivo.
 
 ### Firmar el APK para release
 
