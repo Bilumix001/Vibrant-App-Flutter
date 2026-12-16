@@ -8,13 +8,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
+import '../theme/app_colors.dart';
 
 // ── PALETA ────────────────────────────────────────────
 const _greenDark   = Color(0xFF047857);
-const _greenBright = Color(0xFF05c46b);
 const _greenLight  = Color(0xFF34d399);
-const _bgDark      = Color(0xFF141414);
-const _bgLight     = Color(0xFFE8FFF2);
+const _bgDark      = Color(0xFF111D18);
+const _bgLight     = Color(0xFFE4F4EC);
 
 class VibrantHeader extends ConsumerWidget implements PreferredSizeWidget {
   final bool isDark;
@@ -62,9 +62,10 @@ class VibrantHeader extends ConsumerWidget implements PreferredSizeWidget {
           ),
         ),
         title: ShaderMask(
-          shaderCallback: (b) => const LinearGradient(
-            colors: [_greenLight, _greenBright],
-          ).createShader(b),
+          shaderCallback: (b) => (isDark
+                  ? AppColors.titleGradient
+                  : const LinearGradient(colors: [_greenDark, AppColors.teal]))
+              .createShader(b),
           child: const Text(
             'Vibrant App',
             style: TextStyle(
@@ -80,9 +81,18 @@ class VibrantHeader extends ConsumerWidget implements PreferredSizeWidget {
           ?trailingExtra,
           Padding(
             padding: const EdgeInsets.only(right: 14),
-            child: CircleAvatar(
-              backgroundColor: _greenDark,
-              radius: 17,
+            child: Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: AppColors.brandGradient,
+                border: Border.all(
+                  color: _greenLight.withValues(alpha: 0.5),
+                  width: 1,
+                ),
+              ),
               child: Text(
                 initial,
                 style: const TextStyle(

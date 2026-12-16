@@ -10,14 +10,15 @@ import '../providers/chat_provider.dart';
 import '../providers/theme_provider.dart';
 import '../models/conversation_model.dart';
 import 'chat_screen_new.dart';
+import '../theme/app_colors.dart';
 
 // ── PALETA ────────────────────────────────────────────
 const _greenDark   = Color(0xFF047857);
 const _greenBright = Color(0xFF05c46b);
 const _greenLight  = Color(0xFF34d399);
 
-Color _bg(bool d)            => d ? const Color(0xFF141414) : const Color(0xFFF5FFF9);
-Color _surface(bool d)       => d ? const Color(0xFF141414) : const Color(0xFFE8FFF2);
+Color _bg(bool d)            => d ? const Color(0xFF111D18) : const Color(0xFFF4FAF6);
+Color _surface(bool d)       => d ? const Color(0xFF111D18) : const Color(0xFFE4F4EC);
 Color _textPrimary(bool d)   => d ? Colors.white             : const Color(0xFF064E3B);
 Color _textSecondary(bool d) => d ? Colors.white54           : Colors.black45;
 Color _border(bool d)        => d
@@ -195,6 +196,10 @@ class _ConvTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: _greenDark.withValues(alpha: isDark ? 0.2 : 0.12),
+                  border: Border.all(
+                    color: AppColors.teal.withValues(alpha: 0.45),
+                    width: 1.2,
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Image.asset(

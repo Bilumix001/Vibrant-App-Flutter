@@ -73,7 +73,7 @@ class _ConversationalTooltipState
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: widget.isDark
-                  ? const Color(0xFF1C1C1C)
+                  ? const Color(0xFF17261F)
                   : Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(

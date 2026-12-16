@@ -13,14 +13,15 @@ import '../providers/chat_provider.dart';
 import '../providers/conversation_provider.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/vibrant_header.dart';
+import '../theme/app_colors.dart';
 import 'conversations_screen.dart';
 import 'map_screen.dart';
 import 'chat_screen_new.dart';
 
 // ── PALETA ────────────────────────────────────────────
 const _greenDark   = Color(0xFF047857);
-const _bgDark      = Color(0xFF141414);
-const _bgLight     = Color(0xFFE8FFF2);
+const _bgDark      = Color(0xFF111D18);
+const _bgLight     = Color(0xFFE4F4EC);
 
 class MainShell extends ConsumerWidget {
   const MainShell({super.key});
@@ -79,7 +80,7 @@ class _BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: _greenDark,
+      decoration: const BoxDecoration(gradient: AppColors.navGradient),
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: SafeArea(
         top: false,

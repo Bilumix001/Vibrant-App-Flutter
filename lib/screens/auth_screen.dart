@@ -10,9 +10,9 @@ const _greenBright = Color(0xFF05c46b);
 const _greenLight  = Color(0xFF34d399);
 
 // Colores dinámicos según tema
-Color _bg(bool d)          => d ? const Color(0xFF0A0A0A) : const Color(0xFFF5FFF9);
-Color _surface(bool d)     => d ? const Color(0xFF141414) : Colors.white;
-Color _fieldFill(bool d)   => d ? const Color(0xFF1E1E1E) : const Color(0xFFF0FDF4);
+Color _bg(bool d)          => d ? const Color(0xFF08110E) : const Color(0xFFF4FAF6);
+Color _surface(bool d)     => d ? const Color(0xFF111D18) : Colors.white;
+Color _fieldFill(bool d)   => d ? const Color(0xFF17261F) : const Color(0xFFF0FDF4);
 Color _textMain(bool d)    => d ? Colors.white             : const Color(0xFF064E3B);
 Color _textSub(bool d)     => d ? Colors.white54           : Colors.black45;
 Color _labelColor(bool d)  => d ? Colors.white38           : Colors.black38;

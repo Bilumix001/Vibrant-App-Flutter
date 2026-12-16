@@ -56,7 +56,7 @@ class _OverlayBar extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(32, 20, 32, 20 + bottomPad),
       decoration: BoxDecoration(
-        color: const Color(0xFF111111),
+        color: const Color(0xFF0D1814),
         border: Border(
           top: BorderSide(
             color: _greenDark.withValues(alpha: 0.3),
@@ -83,7 +83,7 @@ class _OverlayBar extends StatelessWidget {
                   ConversationalStatus.speaking => Icons.record_voice_over,
                   _ => Icons.mic_none,
                 },
-                color: const Color(0xFF2A2A2A),
+                color: const Color(0xFF1F322A),
                 iconColor: status == ConversationalStatus.listening && !muted
                     ? _greenBright
                     : status == ConversationalStatus.speaking

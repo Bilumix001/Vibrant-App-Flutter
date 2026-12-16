@@ -23,10 +23,10 @@ const _greenLight  = Color(0xFF34d399);
 
 // Colores propios del drawer (extraídos del diseño Figma)
 const _drawerBgLight = Color(0xFFADB5BD);
-const _drawerBgDark  = Color(0xFF141414);
+const _drawerBgDark  = Color(0xFF111D18);
 
 const _shadowColorLight = Color(0xFF000000);
-const _shadowColorDark  = Color(0xFFF5FFF9);
+const _shadowColorDark  = Color(0xFFF4FAF6);
 
 // Común a ambos temas
 const _textAccent       = Color(0xFF166534); // "Usuario Vibrant", nombre, títulos de sección
@@ -34,7 +34,7 @@ const _convPillBg       = Color(0xFFADB5BD); // fondo píldora de conversación
 const _convPillBorder   = Color(0xFF7B7E89);
 const _convPillText     = Color(0xFF7B7E89);
 const _avatarGradient   = [Color(0xFF34D399), Color(0xFF166534)];
-const _mapPillTextColor = Color(0xFFF5FFF9);
+const _mapPillTextColor = Color(0xFFF4FAF6);
 
 class AppDrawer extends ConsumerStatefulWidget {
   const AppDrawer({super.key});
@@ -389,6 +389,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         GestureDetector(
                           onTap: () => _confirmLogout(context),
                           child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: const [
                               Text(
                                 'Cerrar Sesión',
@@ -411,13 +412,14 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         GestureDetector(
                           onTap: () => _confirmDeleteAccount(context),
                           child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
                                 'Eliminar cuenta',
                                 style: TextStyle(
-                                  color: Colors.redAccent.withValues(alpha: 0.8),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                                  color: Colors.redAccent,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(width: 8),

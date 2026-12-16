@@ -45,15 +45,15 @@ class MyApp extends ConsumerWidget {
   ThemeData _buildTheme(bool isDark) {
     return isDark
         ? ThemeData.dark().copyWith(
-            scaffoldBackgroundColor: const Color(0xFF0A0A0A),
+            scaffoldBackgroundColor: const Color(0xFF08110E),
             appBarTheme: const AppBarTheme(
-              backgroundColor: Color(0xFF0A0A0A),
+              backgroundColor: Color(0xFF08110E),
               foregroundColor: Colors.white,
               elevation: 0,
             ),
           )
         : ThemeData.light().copyWith(
-            scaffoldBackgroundColor: const Color(0xFFF5FFF9),
+            scaffoldBackgroundColor: const Color(0xFFF4FAF6),
             appBarTheme: const AppBarTheme(
               backgroundColor: Color(0xFF047857),
               foregroundColor: Colors.white,

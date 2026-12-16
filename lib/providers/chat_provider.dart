@@ -133,10 +133,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
       final updated = List<Message>.from(state.messages);
       if (placeholderIndex >= updated.length) return;
       updated[placeholderIndex] = Message(
-        text:    text,
-        role:    MessageRole.assistant,
-        usedRag: usarRag,
-        sources: fuentes,
+        text:      text,
+        role:      MessageRole.assistant,
+        usedRag:   usarRag,
+        sources:   fuentes,
+        // Conserva la hora en que se hizo la pregunta
+        timestamp: updated[placeholderIndex].timestamp,
       );
       state = state.copyWith(messages: updated);
     }

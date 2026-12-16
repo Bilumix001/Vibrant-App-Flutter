@@ -22,6 +22,8 @@ class ConversationService {
       return Message(
         text: map['text'] as String? ?? '',
         role: map['role'] == 'user' ? MessageRole.user : MessageRole.assistant,
+        sources: (map['fuentes'] as List?)?.map((e) => e.toString()).toList() ??
+            const [],
         timestamp: DateTime.tryParse(map['created_at'] as String? ?? '')?.toLocal(),
       );
     }).toList();

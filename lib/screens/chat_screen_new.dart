@@ -13,17 +13,23 @@ import '../features/conversational/conversational_overlay.dart';
 import '../features/conversational/message_audio_button.dart';
 import '../providers/theme_provider.dart';
 import '../providers/onboarding_provider.dart';
+import '../providers/map_focus_provider.dart';
+import '../theme/app_colors.dart';
+import '../utils/date_labels.dart';
+import '../widgets/chat/chat_composer.dart';
+import '../widgets/chat/chat_welcome.dart';
+import '../widgets/chat/destination_card.dart';
 import '../widgets/conversational_tooltip.dart';
 
 // ── PALETA ────────────────────────────────────────────
-const _bg           = Color(0xFF0A0A0A);
-const _surface      = Color(0xFF141414);
-const _greenDark    = Color(0xFF047857);
-const _greenMid     = Color(0xFF16a34a);
-const _greenBright  = Color(0xFF05c46b);
-const _greenLight   = Color(0xFF34d399);
-const _bgLight      = Color(0xFFF5FFF9);
-const _surfaceLight = Color(0xFFE8FFF2);
+const _bg           = AppColors.darkBg;
+const _surface      = AppColors.darkSurface;
+const _greenDark    = AppColors.greenDark;
+const _greenMid     = AppColors.greenMid;
+const _greenBright  = AppColors.greenBright;
+const _greenLight   = AppColors.greenLight;
+const _bgLight      = AppColors.lightBg;
+const _surfaceLight = AppColors.lightSurface;
 
 // ── TEMAS ─────────────────────────────────────────────
 ChatTheme _chatTheme(bool isDark) => ChatTheme(
@@ -35,7 +41,7 @@ ChatTheme _chatTheme(bool isDark) => ChatTheme(
           surfaceContainerHigh: Colors.transparent,
           surfaceContainerLow:  _greenDark.withValues(alpha: 0.25),
           onPrimary:            Colors.white,
-          onSurface:            _greenLight,
+          onSurface:            AppColors.darkText,
         )
       : ChatColors.light().copyWith(
           primary:              _greenMid,
@@ -43,7 +49,7 @@ ChatTheme _chatTheme(bool isDark) => ChatTheme(
           surfaceContainer:     _surfaceLight,
           surfaceContainerHigh: const Color(0xFFBBF7D0),
           onPrimary:            Colors.white,
-          onSurface:            const Color(0xFF064E3B),
+          onSurface:            AppColors.lightText,
         ),
   typography: ChatTypography.standard(),
   shape: const BorderRadius.all(Radius.circular(18)),
@@ -66,7 +72,7 @@ ThemeData _appTheme(bool isDark) => isDark
     : ThemeData.light().copyWith(
         scaffoldBackgroundColor: _bgLight,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF047857),
+          backgroundColor: AppColors.greenDark,
           foregroundColor: Colors.white,
           elevation: 0,
           systemOverlayStyle: SystemUiOverlayStyle(
@@ -169,7 +175,7 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
           id:        id,
           authorId:  msg.role == app_models.MessageRole.user ? 'user' : 'assistant',
           text:      msg.text,
-          createdAt: DateTime.now(),
+          createdAt: msg.timestamp,
         ),
       );
       _msgIdByIndex[_syncedCount] = id;
@@ -223,6 +229,8 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
     final isConvActive   = convState.isActive;
     // Errores del chat o del modo conversación (p. ej. permiso de micrófono)
     final errorMsg       = chatState.error ?? convState.error;
+    final porNombre      = ref.watch(destinationsByNameProvider);
+    final bottomSafe     = MediaQuery.of(context).padding.bottom;
 
     return Theme(
       data: _appTheme(isDark),
@@ -242,7 +250,7 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
                       ),
                     ),
                   )
-                : const BoxDecoration(color: Color(0xFF047857)),
+                : const BoxDecoration(gradient: AppColors.brandGradient),
             child: AppBar(
               backgroundColor: Colors.transparent,
               elevation: 0,
@@ -264,9 +272,11 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
                     ),
                   ),
                   ShaderMask(
-                    shaderCallback: (b) => const LinearGradient(
-                      colors: [_greenLight, _greenBright],
-                    ).createShader(b),
+                    shaderCallback: (b) => (isDark
+                            ? AppColors.titleGradient
+                            : const LinearGradient(
+                                colors: [Colors.white, Color(0xFFD1FAE5)]))
+                        .createShader(b),
                     child: const Text(
                       'Vibrant App',
                       style: TextStyle(
@@ -312,8 +322,25 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
               theme: _chatTheme(isDark),
               backgroundColor: isDark ? _bg : _bgLight,
               builders: Builders(
-                emptyChatListBuilder: (context) =>
-                    _WelcomeState(isDark: isDark),
+                composerBuilder: (context) => ChatComposer(
+                  isDark:      isDark,
+                  isRecording: chatState.isRecording,
+                  isBusy:      chatState.isLoading,
+                  onSend:      (text) => notifier.sendMessage(text),
+                  onMicTap: () async {
+                    if (chatState.isRecording) {
+                      await notifier.stopRecordingAndSend();
+                    } else {
+                      await notifier.startRecording();
+                    }
+                  },
+                  onMicLongPress: () => convCtrl.start(),
+                ),
+                emptyChatListBuilder: (context) => ChatWelcome(
+                  isDark:       isDark,
+                  enabled:      !chatState.isLoading,
+                  onSuggestion: (text) => notifier.sendMessage(text),
+                ),
                 textMessageBuilder: (
                   context,
                   message,
@@ -324,19 +351,36 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
                   final isAssistant = !isSentByMe;
                   final parts = message.id.split('_');
                   final idx   = parts.length >= 2 ? int.tryParse(parts[1]) : null;
-                  final appMsg = (isAssistant &&
-                          idx != null &&
-                          idx < chatState.messages.length)
+                  final appMsg = (idx != null && idx < chatState.messages.length)
                       ? chatState.messages[idx]
                       : null;
+                  final hora = appMsg?.timestamp ?? message.createdAt;
 
-                  final bubbleColor = isSentByMe
-                      ? (isDark ? _greenDark : _greenMid)
-                      : (isDark ? _surface   : Colors.white);
+                  // Separador "Hoy" / "Ayer" / fecha al cambiar de día
+                  final anterior = (idx != null && idx > 0 &&
+                          idx - 1 < chatState.messages.length)
+                      ? chatState.messages[idx - 1].timestamp
+                      : null;
+                  final mostrarDia = hora != null &&
+                      (idx == 0 || (anterior != null && !mismoDia(anterior, hora)));
+
+                  final enCurso = chatState.isLoading &&
+                      idx == chatState.messages.length - 1;
+
+                  final lugares = (isAssistant && appMsg != null && !enCurso)
+                      ? lugaresMencionados(
+                          texto:     appMsg.text,
+                          fuentes:   appMsg.sources,
+                          porNombre: porNombre,
+                        )
+                      : const [];
 
                   final textColor = isSentByMe
                       ? Colors.white
-                      : (isDark ? _greenLight : const Color(0xFF1A3C2E));
+                      : (isDark ? AppColors.darkText : AppColors.lightText);
+                  final horaColor = isSentByMe
+                      ? Colors.white.withValues(alpha: 0.7)
+                      : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted);
 
                   final bubbleRadius = BorderRadius.only(
                     topLeft:     const Radius.circular(18),
@@ -345,42 +389,55 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
                     bottomRight: Radius.circular(isSentByMe ? 4 : 18),
                   );
 
-                  return Align(
+                  final horaText = hora == null
+                      ? const SizedBox.shrink()
+                      : Text(
+                          horaCorta(hora),
+                          style: TextStyle(color: horaColor, fontSize: 11),
+                        );
+
+                  final bubble = Align(
                     alignment: isSentByMe
                         ? Alignment.centerRight
                         : Alignment.centerLeft,
                     child: Container(
                       constraints: BoxConstraints(
-                        maxWidth: MediaQuery.of(context).size.width * 0.72,
+                        maxWidth: MediaQuery.of(context).size.width *
+                            (lugares.isEmpty ? 0.75 : 0.82),
                       ),
                       margin: EdgeInsets.only(
-                        top:    2,
-                        bottom: 2,
-                        left:   isSentByMe ? 56 : 8,
-                        right:  isSentByMe ? 8  : 56,
+                        top:    3,
+                        bottom: 3,
+                        left:   isSentByMe ? 56 : 10,
+                        right:  isSentByMe ? 10 : 40,
                       ),
                       decoration: BoxDecoration(
-                        color: bubbleColor,
+                        gradient: isSentByMe ? AppColors.brandGradient : null,
+                        color: isSentByMe
+                            ? null
+                            : (isDark ? _surface : Colors.white),
                         borderRadius: bubbleRadius,
                         boxShadow: [
                           BoxShadow(
                             color: (isSentByMe ? _greenBright : Colors.black)
-                                .withValues(alpha: isDark ? 0.25 : 0.10),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                                .withValues(alpha: isDark ? 0.22 : 0.08),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
                           ),
                         ],
-                        border: (!isSentByMe && !isDark)
-                            ? Border.all(
-                                color: _greenMid.withValues(alpha: 0.18),
+                        border: isSentByMe
+                            ? null
+                            : Border.all(
+                                color: _greenLight.withValues(
+                                    alpha: isDark ? 0.14 : 0.30),
                                 width: 0.8,
-                              )
-                            : null,
+                              ),
                       ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: isSentByMe
+                            ? CrossAxisAlignment.end
+                            : CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
@@ -391,19 +448,39 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
                               height: 1.45,
                             ),
                           ),
-                          if (isAssistant &&
-                              appMsg != null &&
-                              appMsg.text.isNotEmpty &&
-                              !chatState.isLoading) ...[
-                            const SizedBox(height: 8),
-                            MessageAudioButton(
-                              text:   appMsg.text,
-                              isDark: isDark,
-                            ),
-                          ],
+                          for (final lugar in lugares)
+                            DestinationCard(destino: lugar, isDark: isDark),
+                          const SizedBox(height: 6),
+                          if (isAssistant)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (appMsg != null &&
+                                    appMsg.text.isNotEmpty &&
+                                    !chatState.isLoading) ...[
+                                  MessageAudioButton(
+                                    text:   appMsg.text,
+                                    isDark: isDark,
+                                  ),
+                                  const SizedBox(width: 10),
+                                ],
+                                horaText,
+                              ],
+                            )
+                          else
+                            horaText,
                         ],
                       ),
                     ),
+                  );
+
+                  if (!mostrarDia) return bubble;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _DaySeparator(label: etiquetaDia(hora), isDark: isDark),
+                      bubble,
+                    ],
                   );
                 },
               ),
@@ -412,7 +489,7 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
             // ── INDICADOR "ESCRIBIENDO" ─────────────────────
             if (chatState.isLoading)
               Positioned(
-                bottom: 88,
+                bottom: 80 + bottomSafe,
                 left: 0, right: 0,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.0, end: 1.0),
@@ -466,68 +543,11 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
                 ),
               ),
 
-            // ── BOTÓN MICRÓFONO ─────────────────────────────
-            if (!isConvActive)
-              Positioned(
-                bottom: 122,
-                right: 16,
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: chatState.isRecording
-                          ? [Colors.red.shade700, Colors.red.shade400]
-                          : [_greenDark, _greenBright],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (chatState.isRecording
-                                ? Colors.red
-                                : _greenBright)
-                            .withValues(alpha: 0.45),
-                        blurRadius: 16, offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: GestureDetector(
-                    onLongPress: chatState.isLoading
-                        ? null
-                        : () async {
-                            await HapticFeedback.mediumImpact();
-                            await convCtrl.start();
-                          },
-                    child: FloatingActionButton(
-                      heroTag: 'mic_fab',
-                      onPressed: chatState.isLoading
-                          ? null
-                          : () async {
-                              if (chatState.isRecording) {
-                                await notifier.stopRecordingAndSend();
-                              } else {
-                                await notifier.startRecording();
-                              }
-                            },
-                      backgroundColor: Colors.transparent,
-                      elevation: 0,
-                      child: Icon(
-                        chatState.isRecording
-                            ? Icons.stop_rounded
-                            : Icons.mic,
-                        size: 28,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
             // ── TOOLTIP ONBOARDING ──────────────────────────
             if (!onboardingSeen && !isConvActive)
               Positioned(
-                bottom: 178,
-                right: 16,
+                bottom: 74 + bottomSafe,
+                right: 0,
                 child: ConversationalTooltip(isDark: isDark),
               ),
 
@@ -596,50 +616,31 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
   }
 }
 
-// ── ESTADO VACÍO / BIENVENIDA ─────────────────────────
-class _WelcomeState extends StatelessWidget {
+// ── SEPARADOR DE DÍA ──────────────────────────────────
+class _DaySeparator extends StatelessWidget {
+  final String label;
   final bool isDark;
-  const _WelcomeState({required this.isDark});
+  const _DaySeparator({required this.label, required this.isDark});
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.chat_bubble_outline_rounded,
-              size: 48,
-              color: isDark
-                  ? _greenDark.withValues(alpha: 0.5)
-                  : _greenMid.withValues(alpha: 0.4),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurfaceHigh : AppColors.lightSurface,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
             ),
-            const SizedBox(height: 16),
-            Text(
-              '¡Hola! Soy tu guía virtual.\n¿En qué puedo ayudarte?',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark
-                    ? _greenLight.withValues(alpha: 0.7)
-                    : const Color(0xFF047857),
-                fontSize: 16,
-                height: 1.5,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Escribe un mensaje o mantén presionado el micrófono\npara activar el modo conversacional.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? Colors.white24 : Colors.black26,
-                fontSize: 12,
-                height: 1.5,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

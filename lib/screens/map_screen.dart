@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/destination_model.dart';
 import '../providers/destination_provider.dart';
+import '../providers/map_focus_provider.dart';
 import '../providers/theme_provider.dart';
 
 // ── PALETA ────────────────────────────────────────────
@@ -97,10 +98,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     });
     _searchController.clear();
     FocusManager.instance.primaryFocus?.unfocus();
-    _mapController.move(
-      LatLng(dest.latitude, dest.longitude),
-      dest.isTop15 ? 13.0 : 11.0,
-    );
+    try {
+      _mapController.move(
+        LatLng(dest.latitude, dest.longitude),
+        dest.isTop15 ? 13.0 : 11.0,
+      );
+    } catch (e) {
+      debugPrint('No se pudo mover el mapa: $e');
+    }
     if (_panelController.isAttached) {
       _panelController.animateTo(
         _kCollapsed,
@@ -195,6 +200,19 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final destState = ref.watch(destinationProvider);
     final isDark    = ref.watch(themeProvider);
 
+    // Destino pedido desde otra pantalla (p. ej. una tarjeta del chat)
+    final focusId = ref.watch(mapFocusProvider);
+    if (focusId != null && destState.destinations.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ref.read(mapFocusProvider) != focusId) return;
+        ref.read(mapFocusProvider.notifier).state = null;
+        final dest = destState.destinations
+            .where((d) => d.id == focusId)
+            .firstOrNull;
+        if (dest != null) _selectDestination(dest);
+      });
+    }
+
     final tileUrl = _isSatellite
         ? 'https://server.arcgisonline.com/ArcGIS/rest/services/'
           'World_Imagery/MapServer/tile/{z}/{y}/{x}'
@@ -250,7 +268,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     }
 
     return Container(
-      color: isDark ? const Color(0xFF141414) : const Color(0xFFE8FFF2),
+      color: isDark ? const Color(0xFF111D18) : const Color(0xFFE4F4EC),
       child: Stack(
         children: [
 
@@ -419,7 +437,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF141414).withValues(alpha: 0.93)
+                      ? const Color(0xFF111D18).withValues(alpha: 0.93)
                       : Colors.white.withValues(alpha: 0.93),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
@@ -610,7 +628,7 @@ class _BottomPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+    final bg = isDark ? const Color(0xFF17261F) : Colors.white;
 
     return Container(
       decoration: BoxDecoration(
@@ -761,7 +779,7 @@ class _SearchBarWidget extends StatelessWidget {
             decoration: BoxDecoration(
               color: isDark
                   ? _greenDark.withValues(alpha: 0.18)
-                  : const Color(0xFFE8FFF2),
+                  : const Color(0xFFE4F4EC),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: _greenDark.withValues(
@@ -1195,8 +1213,8 @@ class _TopDestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cardBg = isDark
-        ? const Color(0xFF252527)
-        : const Color(0xFFF7FFFE);
+        ? const Color(0xFF1F322A)
+        : const Color(0xFFF6FBF8);
 
     return GestureDetector(
       onTap: onTap,
@@ -1295,7 +1313,7 @@ class _TopDestCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(children: [
                       const Icon(Icons.star_rounded,
-                          color: Color(0xFFFFC107), size: 12),
+                          color: Color(0xFFF5B942), size: 12),
                       const SizedBox(width: 3),
                       Text(
                         dest.googleRating!.toStringAsFixed(1),
@@ -1524,7 +1542,7 @@ class _DestinationCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF141414) : Colors.white,
+          color: isDark ? const Color(0xFF111D18) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: _greenDark.withValues(alpha: 0.3), width: 0.8,
@@ -1641,7 +1659,7 @@ class _DestinationCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(children: [
                 const Icon(Icons.star_rounded,
-                    color: Color(0xFFFFC107), size: 14),
+                    color: Color(0xFFF5B942), size: 14),
                 const SizedBox(width: 4),
                 Text(
                   destination.googleRating!.toStringAsFixed(1),
@@ -1766,7 +1784,7 @@ class _FilterSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+    final bg = isDark ? const Color(0xFF17261F) : Colors.white;
 
     return Container(
       decoration: BoxDecoration(
