@@ -87,6 +87,8 @@ class ChatScreenNew extends ConsumerStatefulWidget {
 
 class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
   late final InMemoryChatController _chatController;
+  late final conv_ctrl.ConversationalController _convCtrl;
+  late final ChatNotifier _chatNotifier;
   static const _currentUserId = 'user';
 
   int _syncedCount = 0;
@@ -99,6 +101,8 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
   void initState() {
     super.initState();
     _chatController = InMemoryChatController();
+    _convCtrl     = ref.read(conv_ctrl.conversationalProvider.notifier);
+    _chatNotifier = ref.read(chatProvider.notifier);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final initial = ref.read(chatProvider).messages;
@@ -118,7 +122,10 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
             prev.messages.isNotEmpty &&
             next.messages.last.role == app_models.MessageRole.assistant &&
             next.messages.last.text != prev.messages.last.text) {
-          _updateLastAssistantMessage(next.messages.last.text);
+          final text = next.messages.last.text;
+          // En la misma cola que las inserciones: nunca se actualiza una
+          // burbuja que todavía no se insertó (antes podía pisar la del usuario)
+          _enqueue(() => _updateLastAssistantMessage(text));
         }
       });
     });
@@ -127,12 +134,29 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
   @override
   void dispose() {
     _chatSub?.close();
+    // Al salir del chat no se sigue escuchando el micrófono en segundo plano
+    _convCtrl.stop();
+    _chatNotifier.cancelRecording();
     _chatController.dispose();
     super.dispose();
   }
 
+  /// Encola una tarea sobre el controlador del chat. Un error en una tarea
+  /// no bloquea las siguientes.
+  Future<void> _enqueue(Future<void> Function() task) {
+    _syncQueue = _syncQueue.then((_) async {
+      if (!mounted) return;
+      try {
+        await task();
+      } catch (e) {
+        debugPrint('Chat sync error: $e');
+      }
+    });
+    return _syncQueue;
+  }
+
   void _syncMessages(List<app_models.Message> messages) {
-    _syncQueue = _syncQueue.then((_) => _doSync(messages));
+    _enqueue(() => _doSync(messages));
   }
 
   Future<void> _doSync(List<app_models.Message> messages) async {
@@ -154,14 +178,12 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
   }
 
   Future<void> _resetAndSync(List<app_models.Message> messages) {
-    _syncQueue = _syncQueue.then((_) async {
-      if (!mounted) return;
+    return _enqueue(() async {
       await _chatController.setMessages([]);
       _msgIdByIndex.clear();
       _syncedCount = 0;
       await _doSync(messages);
     });
-    return _syncQueue;
   }
 
   Future<void> _updateLastAssistantMessage(String text) async {
@@ -199,6 +221,8 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
     final convCtrl       = ref.read(conv_ctrl.conversationalProvider.notifier);
     final onboardingSeen = ref.watch(onboardingProvider);
     final isConvActive   = convState.isActive;
+    // Errores del chat o del modo conversación (p. ej. permiso de micrófono)
+    final errorMsg       = chatState.error ?? convState.error;
 
     return Theme(
       data: _appTheme(isDark),
@@ -514,11 +538,11 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
             AnimatedPositioned(
               duration: const Duration(milliseconds: 300),
               curve: Curves.easeOutCubic,
-              top: chatState.error != null ? 10 : -80,
+              top: errorMsg != null ? 10 : -80,
               left: 16, right: 16,
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 250),
-                opacity: chatState.error != null ? 1.0 : 0.0,
+                opacity: errorMsg != null ? 1.0 : 0.0,
                 child: Material(
                   color: Colors.transparent,
                   child: Container(
@@ -545,14 +569,17 @@ class _ChatScreenNewState extends ConsumerState<ChatScreenNew> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            chatState.error ?? '',
+                            errorMsg ?? '',
                             style: const TextStyle(
                               color: Colors.white70, fontSize: 13,
                             ),
                           ),
                         ),
                         GestureDetector(
-                          onTap: () => notifier.clearError(),
+                          onTap: () {
+                            notifier.clearError();
+                            convCtrl.clearError();
+                          },
                           child: const Icon(Icons.close,
                               color: Colors.white38, size: 17),
                         ),

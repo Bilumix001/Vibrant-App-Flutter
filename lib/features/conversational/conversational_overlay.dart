@@ -28,7 +28,8 @@ class ConversationalOverlay extends ConsumerWidget {
       bottom: 0,
       child: _OverlayBar(
         status:     convState.status,
-        onMute:     () => controller.toggleMute(),
+        muted:      convState.muted,
+        onMic:      () => controller.onMicPressed(),
         onStop:     () => controller.stop(),
       ),
     );
@@ -37,12 +38,14 @@ class ConversationalOverlay extends ConsumerWidget {
 
 class _OverlayBar extends StatelessWidget {
   final ConversationalStatus status;
-  final VoidCallback onMute;
+  final bool muted;
+  final VoidCallback onMic;
   final VoidCallback onStop;
 
   const _OverlayBar({
     required this.status,
-    required this.onMute,
+    required this.muted,
+    required this.onMic,
     required this.onStop,
   });
 
@@ -65,26 +68,31 @@ class _OverlayBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           // ── INDICADOR DE ESTADO ─────────────────────────
-          _StatusLabel(status: status),
+          _StatusLabel(status: status, muted: muted),
           const SizedBox(height: 24),
 
           // ── BOTONES ─────────────────────────────────────
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Botón micrófono (mute/unmute)
+              // Botón micrófono: silenciar al escuchar, interrumpir al hablar
               _CircleButton(
-                icon: status == ConversationalStatus.listening
-                    ? Icons.mic
-                    : Icons.mic_off,
+                icon: switch (status) {
+                  ConversationalStatus.listening =>
+                    muted ? Icons.mic_off : Icons.mic,
+                  ConversationalStatus.speaking => Icons.record_voice_over,
+                  _ => Icons.mic_none,
+                },
                 color: const Color(0xFF2A2A2A),
-                iconColor: status == ConversationalStatus.listening
+                iconColor: status == ConversationalStatus.listening && !muted
                     ? _greenBright
-                    : Colors.white54,
-                glowColor: status == ConversationalStatus.listening
+                    : status == ConversationalStatus.speaking
+                        ? Colors.white
+                        : Colors.white54,
+                glowColor: status == ConversationalStatus.listening && !muted
                     ? _greenBright
                     : null,
-                onTap: onMute,
+                onTap: onMic,
                 size: 64,
                 iconSize: 28,
               ),
@@ -109,12 +117,14 @@ class _OverlayBar extends StatelessWidget {
 // ── LABEL DE ESTADO ───────────────────────────────────
 class _StatusLabel extends StatelessWidget {
   final ConversationalStatus status;
-  const _StatusLabel({required this.status});
+  final bool muted;
+  const _StatusLabel({required this.status, this.muted = false});
 
   String get _label => switch (status) {
-    ConversationalStatus.listening  => 'Escuchando…',
+    ConversationalStatus.listening  =>
+      muted ? 'Micrófono silenciado' : 'Escuchando…',
     ConversationalStatus.processing => 'Procesando…',
-    ConversationalStatus.speaking   => 'Hablando…',
+    ConversationalStatus.speaking   => 'Hablando… toca el micrófono para interrumpir',
     ConversationalStatus.idle       => '',
   };
 

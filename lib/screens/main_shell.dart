@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/theme_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/chat_provider.dart';
+import '../providers/conversation_provider.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/vibrant_header.dart';
 import 'conversations_screen.dart';
@@ -29,7 +30,7 @@ class MainShell extends ConsumerWidget {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ChatScreenNew()),
-    );
+    ).then((_) => ref.read(conversationProvider.notifier).load());
   }
 
   @override

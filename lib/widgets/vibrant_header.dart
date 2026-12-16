@@ -77,7 +77,7 @@ class VibrantHeader extends ConsumerWidget implements PreferredSizeWidget {
         ),
         centerTitle: false,
         actions: [
-          if (trailingExtra != null) trailingExtra!,
+          ?trailingExtra,
           Padding(
             padding: const EdgeInsets.only(right: 14),
             child: CircleAvatar(

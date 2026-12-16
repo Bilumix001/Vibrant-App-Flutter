@@ -2,30 +2,17 @@
 // lib/services/destination_service.dart
 // ════════════════════════════════════════════════════════
 
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import '../config/app_config.dart';
 import '../models/destination_model.dart';
-import 'auth_service.dart';
+import 'api_client.dart';
 
 class DestinationService {
-  final _auth = AuthService();
+  final _api = ApiClient.instance;
 
   Future<List<DestinationModel>> getDestinations() async {
-    final response = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/destinations/'),
-      headers: await _auth.authHeaders(),
-    );
-
-    if (response.statusCode == 200) {
-      final List<dynamic> data =
-          jsonDecode(utf8.decode(response.bodyBytes));
-      return data
-          .map((json) => DestinationModel.fromJson(json))
-          .toList();
-    }
-    throw Exception('Error cargando destinos: ${response.statusCode}');
+    final res  = await _api.get('/api/destinations/');
+    final data = ApiClient.decode(res) as List;
+    return data
+        .map((json) => DestinationModel.fromJson(json as Map<String, dynamic>))
+        .toList();
   }
 }
-
-

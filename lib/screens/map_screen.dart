@@ -262,7 +262,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               initialZoom:   _initialZoom,
               minZoom: 3.0,
               maxZoom: 18.0,
-              onTap: (_, __) {
+              onTap: (_, _) {
                 _clearSelection();
                 FocusManager.instance.primaryFocus?.unfocus();
               },
@@ -270,7 +270,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             children: [
               TileLayer(
                 urlTemplate:          tileUrl,
-                userAgentPackageName: 'com.vibrantperu.app',
+                userAgentPackageName: 'com.vibrant.app',
               ),
               if (_showRoute && _selected != null && _selected!.hasRoute)
                 PolylineLayer(polylines: [
@@ -1165,7 +1165,7 @@ class _DestCardList extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (_, i) => _TopDestCard(
               dest:   items[i],
               isDark: isDark,
@@ -1232,7 +1232,7 @@ class _TopDestCard extends StatelessWidget {
                     ? Image.network(
                         dest.imageUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
+                        errorBuilder: (_, _, _) =>
                             const _ImgPlaceholder(),
                       )
                     : const _ImgPlaceholder(),
@@ -1644,7 +1644,7 @@ class _DestinationCard extends StatelessWidget {
                     color: Color(0xFFFFC107), size: 14),
                 const SizedBox(width: 4),
                 Text(
-                  '${destination.googleRating!.toStringAsFixed(1)}',
+                  destination.googleRating!.toStringAsFixed(1),
                   style: TextStyle(
                     color: isDark ? Colors.white70 : Colors.black87,
                     fontSize: 12,

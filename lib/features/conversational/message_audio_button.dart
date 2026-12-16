@@ -1,7 +1,11 @@
 // lib/features/conversational/message_audio_button.dart
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+
+import '../../services/audio_focus.dart';
 import '../../services/tts_service.dart';
 
 const _greenBright = Color(0xFF05c46b);
@@ -24,7 +28,7 @@ class MessageAudioButton extends StatefulWidget {
 }
 
 class _MessageAudioButtonState extends State<MessageAudioButton> {
-  final _ttsService  = TtsService();
+  final _ttsService  = TtsService.instance;
   final _audioPlayer = AudioPlayer();
 
   bool _isPlaying = false;
@@ -32,6 +36,7 @@ class _MessageAudioButtonState extends State<MessageAudioButton> {
 
   @override
   void dispose() {
+    AudioFocus.release(_audioPlayer);
     _audioPlayer.dispose();
     super.dispose();
   }
@@ -39,20 +44,23 @@ class _MessageAudioButtonState extends State<MessageAudioButton> {
   Future<void> _toggle() async {
     if (_isPlaying) {
       await _audioPlayer.stop();
-      setState(() => _isPlaying = false);
+      if (mounted) setState(() => _isPlaying = false);
       return;
     }
 
     setState(() => _isLoading = true);
     try {
       final path = await _ttsService.getAudioPath(widget.text);
+      if (!mounted) return;
+      await AudioFocus.claim(_audioPlayer); // detiene otros audios
       await _audioPlayer.setFilePath(path);
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _isPlaying = true;
       });
-      await _audioPlayer.play();
-      // Escucha el fin de la reproducción
+      unawaited(_audioPlayer.play());
+      // Espera el fin de la reproducción (o que otro audio la detenga)
       await _audioPlayer.playerStateStream.firstWhere(
         (s) =>
             s.processingState == ProcessingState.completed ||
@@ -61,10 +69,12 @@ class _MessageAudioButtonState extends State<MessageAudioButton> {
     } catch (e) {
       debugPrint('MessageAudioButton error: $e');
     } finally {
-      if (mounted) setState(() {
-        _isPlaying = false;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isPlaying = false;
+          _isLoading = false;
+        });
+      }
     }
   }
 

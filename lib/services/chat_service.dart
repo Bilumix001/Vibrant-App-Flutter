@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../config/app_config.dart';
 import '../models/chat_response.dart';
-import 'auth_service.dart';
+import 'api_client.dart';
+import 'sse_parser.dart';
 
 class ChatService {
-  final _auth = AuthService();
+  final _api = ApiClient.instance;
 
-  // ── RESPUESTA COMPLETA (mantener para STT/modo conv.) ─
+  // ── RESPUESTA COMPLETA ──────────────────────────────
   Future<ChatResponse> sendMessage({
     required String mensaje,
     int? conversationId,
@@ -16,24 +19,18 @@ class ChatService {
     final body = <String, dynamic>{'mensaje': mensaje};
     if (conversationId != null) body['conversation_id'] = conversationId;
 
-    final res = await http.post(
-      Uri.parse('${AppConfig.baseUrl}/api/chat/'),
-      headers: await _auth.authHeaders(),
-      body: jsonEncode(body),
-    );
-
-    if (res.statusCode == 200) {
-      return ChatResponse.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
-    }
-    throw Exception('Error ${res.statusCode}: ${res.body}');
+    final res = await _api.post('/api/chat/', body);
+    return ChatResponse.fromJson(ApiClient.decode(res) as Map<String, dynamic>);
   }
 
   // ── STREAMING ─────────────────────────────────────────
-  /// Devuelve un Stream de eventos SSE.
-  /// Emite [StreamEvent] de tres tipos:
-  ///   - StreamEventMeta     → conversation_id, fuentes, usar_rag
-  ///   - StreamEventChunk    → fragmento de texto
-  ///   - StreamEventDone     → texto completo final
+  /// Devuelve un Stream de eventos SSE:
+  ///   - StreamEventMeta  → conversation_id, fuentes, usar_rag
+  ///   - StreamEventChunk → fragmento de texto
+  ///   - StreamEventDone  → texto completo final
+  ///
+  /// Lanza [ApiException] si el servidor informa un error o si la conexión
+  /// se corta antes del evento `done`.
   Stream<StreamEvent> sendMessageStream({
     required String mensaje,
     int? conversationId,
@@ -41,72 +38,60 @@ class ChatService {
     final body = <String, dynamic>{'mensaje': mensaje};
     if (conversationId != null) body['conversation_id'] = conversationId;
 
-    final headers = await _auth.authHeaders();
-    headers['Accept'] = 'text/event-stream';
-
-    // http.Client mantiene la conexión abierta para leer chunks
-    final client  = http.Client();
-    final request = http.Request(
-      'POST',
-      Uri.parse('${AppConfig.baseUrl}/api/chat/stream/'),
-    )
-      ..headers.addAll(headers)
-      ..body = jsonEncode(body);
-
+    final client = http.Client();
     try {
-      final streamed = await client.send(request);
+      final streamed = await _api.send(client, (headers) {
+        return http.Request('POST', _api.uri('/api/chat/stream/'))
+          ..headers.addAll(headers)
+          ..headers['Accept'] = 'text/event-stream'
+          ..body = jsonEncode(body);
+      });
 
       if (streamed.statusCode != 200) {
-        final body = await streamed.stream.bytesToString();
-        throw Exception('Error ${streamed.statusCode}: $body');
+        final bytes = await streamed.stream.toBytes();
+        throw ApiException(
+          ApiClient.parseError(bytes, streamed.statusCode),
+          statusCode: streamed.statusCode,
+        );
       }
 
-      // Buffer para líneas incompletas entre chunks TCP
-      final buffer = StringBuffer();
+      var terminado = false;
+      final eventos = parseSse(
+        streamed.stream.timeout(AppConfig.streamIdleTimeout),
+      );
 
-      await for (final bytes in streamed.stream) {
-        buffer.write(utf8.decode(bytes));
-        final raw = buffer.toString();
-        buffer.clear();
-
-        // Cada evento SSE termina en "\n\n"
-        final events = raw.split('\n\n');
-
-        // El último elemento puede estar incompleto — lo guardamos
-        for (var i = 0; i < events.length - 1; i++) {
-          final line = events[i].trim();
-          if (!line.startsWith('data:')) continue;
-
-          final jsonStr = line.substring(5).trim();
-          if (jsonStr.isEmpty) continue;
-
-          final Map<String, dynamic> data = jsonDecode(jsonStr);
-          final type = data['type'] as String?;
-
-          switch (type) {
-            case 'meta':
-              yield StreamEventMeta(
-                conversationId: data['conversation_id'] as int,
-                usarRag:        data['usar_rag']        as bool,
-                fuentes: (data['fuentes'] as List?)
-                        ?.map((e) => e.toString())
-                        .toList() ??
-                    [],
-              );
-            case 'chunk':
-              yield StreamEventChunk(text: data['text'] as String);
-            case 'done':
-              yield StreamEventDone(fullText: data['full_text'] as String);
-            case 'error':
-              throw Exception(data['detail']);
-          }
-        }
-
-        // Guardar el fragmento incompleto para el próximo chunk TCP
-        if (events.last.isNotEmpty) {
-          buffer.write(events.last);
+      await for (final data in eventos) {
+        switch (data['type']) {
+          case 'meta':
+            yield StreamEventMeta(
+              conversationId: (data['conversation_id'] as num).toInt(),
+              usarRag:        data['usar_rag'] == true,
+              fuentes: (data['fuentes'] as List?)
+                      ?.map((e) => e.toString())
+                      .toList() ??
+                  const [],
+            );
+          case 'chunk':
+            yield StreamEventChunk(text: data['text'] as String? ?? '');
+          case 'done':
+            terminado = true;
+            yield StreamEventDone(fullText: data['full_text'] as String? ?? '');
+          case 'error':
+            throw ApiException(
+              data['detail']?.toString() ?? 'Error al generar la respuesta.',
+            );
         }
       }
+
+      if (!terminado) {
+        throw const ApiException('La conexión se interrumpió antes de terminar la respuesta.');
+      }
+    } on ApiException {
+      rethrow;
+    } on FormatException {
+      throw const ApiException('Respuesta inválida del servidor.');
+    } catch (e) {
+      throw ApiClient.networkError(e);
     } finally {
       client.close();
     }

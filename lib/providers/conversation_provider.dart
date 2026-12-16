@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/conversation_model.dart';
+import '../services/api_client.dart';
 import '../services/conversation_service.dart';
 
 class ConversationState {
@@ -16,13 +18,15 @@ class ConversationState {
   ConversationState copyWith({
     List<ConversationModel>? conversations,
     bool? isLoading,
-    String? error,
+    Object? error = _keep,
   }) => ConversationState(
         conversations: conversations ?? this.conversations,
         isLoading:     isLoading     ?? this.isLoading,
-        error:         error         ?? this.error,
+        error:         error == _keep ? this.error : error as String?,
       );
 }
+
+const _keep = Object();
 
 class ConversationNotifier extends StateNotifier<ConversationState> {
   final _service = ConversationService();
@@ -30,20 +34,34 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
   ConversationNotifier() : super(const ConversationState());
 
   Future<void> load() async {
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, error: null);
     try {
       final list = await _service.getConversations();
+      if (!mounted) return;
       state = state.copyWith(conversations: list, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      if (!mounted) return;
+      state = state.copyWith(
+        isLoading: false,
+        error: e is ApiException ? e.message : e.toString(),
+      );
     }
   }
 
-  Future<void> delete(int id) async {
-    await _service.deleteConversation(id);
-    state = state.copyWith(
-      conversations: state.conversations.where((c) => c.id != id).toList(),
-    );
+  /// Elimina en el servidor y, solo si funcionó, la quita de la lista.
+  /// Devuelve el mensaje de error o null si se eliminó.
+  Future<String?> delete(int id) async {
+    try {
+      await _service.deleteConversation(id);
+    } catch (e) {
+      return e is ApiException ? e.message : e.toString();
+    }
+    if (mounted) {
+      state = state.copyWith(
+        conversations: state.conversations.where((c) => c.id != id).toList(),
+      );
+    }
+    return null;
   }
 }
 
