@@ -14,6 +14,7 @@ import '../providers/theme_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../models/conversation_model.dart';
 import '../screens/chat_screen_new.dart';
+import '../theme/app_colors.dart';
 
 // ── PALETA ────────────────────────────────────────────
 const _greenDark   = Color(0xFF047857);
@@ -21,20 +22,66 @@ const _greenMid    = Color(0xFF16a34a);
 const _greenBright = Color(0xFF05c46b);
 const _greenLight  = Color(0xFF34d399);
 
-// Colores propios del drawer (extraídos del diseño Figma)
-const _drawerBgLight = Color(0xFFADB5BD);
-const _drawerBgDark  = Color(0xFF111D18);
+// Colores del drawer, uno por tema (basados en la paleta de la app)
+class _DrawerColors {
+  final Color bg;            // fondo (con desenfoque detrás)
+  final double bgAlpha;
+  final Color shadow;
+  final Color title;         // nombre del usuario
+  final Color subtitle;      // "Usuario Vibrant"
+  final Color section;       // títulos de sección
+  final Color pillBg;        // píldoras de conversación
+  final Color pillBorder;
+  final Color pillText;
+  final Color muted;         // "Sin conversaciones aún"
+  final Color danger;        // cerrar sesión / eliminar cuenta
+  final List<Color> avatar;
 
-const _shadowColorLight = Color(0xFF000000);
-const _shadowColorDark  = Color(0xFFF4FAF6);
+  const _DrawerColors({
+    required this.bg,
+    required this.bgAlpha,
+    required this.shadow,
+    required this.title,
+    required this.subtitle,
+    required this.section,
+    required this.pillBg,
+    required this.pillBorder,
+    required this.pillText,
+    required this.muted,
+    required this.danger,
+    required this.avatar,
+  });
 
-// Común a ambos temas
-const _textAccent       = Color(0xFF166534); // "Usuario Vibrant", nombre, títulos de sección
-const _convPillBg       = Color(0xFFADB5BD); // fondo píldora de conversación
-const _convPillBorder   = Color(0xFF7B7E89);
-const _convPillText     = Color(0xFF7B7E89);
-const _avatarGradient   = [Color(0xFF34D399), Color(0xFF166534)];
-const _mapPillTextColor = Color(0xFFF4FAF6);
+  static const dark = _DrawerColors(
+    bg:         AppColors.darkBg,
+    bgAlpha:    0.88,
+    shadow:     Color(0xFF000000),
+    title:      AppColors.darkText,
+    subtitle:   AppColors.darkTextMuted,
+    section:    AppColors.greenLight,
+    pillBg:     AppColors.darkSurfaceHigh,
+    pillBorder: Color(0x3334D399), // greenLight 20 %
+    pillText:   AppColors.darkText,
+    muted:      AppColors.darkTextMuted,
+    danger:     Color(0xFFFF6B6B),
+    avatar:     [AppColors.greenLight, AppColors.teal],
+  );
+
+  static const light = _DrawerColors(
+    bg:         AppColors.lightBg,
+    bgAlpha:    0.93,
+    shadow:     Color(0xFF0F3B2C),
+    title:      AppColors.greenDeep,
+    subtitle:   AppColors.lightTextMuted,
+    section:    AppColors.greenDark,
+    pillBg:     Colors.white,
+    pillBorder: Color(0x8034D399), // greenLight 50 %
+    pillText:   AppColors.lightText,
+    muted:      AppColors.lightTextMuted,
+    danger:     Color(0xFFD32F2F),
+    avatar:     [AppColors.greenDark, AppColors.teal],
+  );
+}
 
 class AppDrawer extends ConsumerStatefulWidget {
   const AppDrawer({super.key});
@@ -147,8 +194,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     final convState = ref.watch(conversationProvider);
     final last5     = convState.conversations.take(5).toList();
 
-    final bg          = isDark ? _drawerBgDark    : _drawerBgLight;
-    final shadowColor = isDark ? _shadowColorDark : _shadowColorLight;
+    final c = isDark ? _DrawerColors.dark : _DrawerColors.light;
 
     const drawerRadius = BorderRadius.only(
       topRight: Radius.circular(40),
@@ -169,7 +215,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                 borderRadius: drawerRadius,
                 boxShadow: [
                   BoxShadow(
-                    color: shadowColor.withValues(alpha: 0.25),
+                    color: c.shadow.withValues(alpha: isDark ? 0.45 : 0.18),
                     offset: const Offset(4, 4),
                     blurRadius: 10,
                     spreadRadius: 5,
@@ -185,7 +231,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
               child: Container(
-                color: bg.withValues(alpha: 0.25),
+                color: c.bg.withValues(alpha: c.bgAlpha),
                 child: SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -200,11 +246,9 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                             Container(
                               width: 64,
                               height: 64,
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  colors: _avatarGradient,
-                                ),
+                                gradient: LinearGradient(colors: c.avatar),
                               ),
                               alignment: Alignment.center,
                               child: Text(
@@ -223,18 +267,18 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Usuario Vibrant',
                                     style: TextStyle(
-                                      color: _textAccent,
+                                      color: c.subtitle,
                                       fontSize: 13,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     user?.name ?? '',
-                                    style: const TextStyle(
-                                      color: _textAccent,
+                                    style: TextStyle(
+                                      color: c.title,
                                       fontSize: 17,
                                       fontWeight: FontWeight.w700,
                                       height: 1.25,
@@ -249,10 +293,10 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         const SizedBox(height: 32),
 
                         // ── NAVEGACIÓN PRINCIPAL ──────────────────────
-                        const Text(
+                        Text(
                           'Navegación principal',
                           style: TextStyle(
-                            color: _textAccent,
+                            color: c.section,
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                           ),
@@ -262,10 +306,10 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         // Conversaciones (título → tab de conversaciones)
                         GestureDetector(
                           onTap: () => _goToConversations(context),
-                          child: const Text(
+                          child: Text(
                             'Conversaciones',
                             style: TextStyle(
-                              color: _textAccent,
+                              color: c.title,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -280,7 +324,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                             child: Text(
                               'Sin conversaciones aún',
                               style: TextStyle(
-                                  color: _convPillText.withValues(alpha: 0.8),
+                                  color: c.muted,
                                   fontSize: 12),
                             ),
                           )
@@ -291,19 +335,18 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                                   label: conv.title.isNotEmpty
                                       ? conv.title
                                       : 'Sin título',
-                                  background:
-                                      _convPillBg.withValues(alpha: 0.25),
-                                  borderColor: _convPillBorder,
-                                  textColor: _mapPillTextColor,
+                                  background: c.pillBg,
+                                  borderColor: c.pillBorder,
+                                  textColor: c.pillText,
                                   onTap: () => _openConversation(context, conv),
                                 ),
                               )),
 
                         const SizedBox(height: 16),
-                        const Text(
+                        Text(
                           'Mapa Geográfico',
                           style: TextStyle(
-                            color: _textAccent,
+                            color: c.title,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -311,10 +354,8 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         const SizedBox(height: 8),
                         _DrawerPill(
                           label: '¡Conoce el Perú como nunca antes!',
-                          gradient: const LinearGradient(
-                            colors: _avatarGradient,
-                          ),
-                          textColor: _mapPillTextColor,
+                          gradient: AppColors.brandGradient,
+                          textColor: Colors.white,
                           onTap: () => _goToMap(context),
                         ),
 
@@ -390,18 +431,17 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           onTap: () => _confirmLogout(context),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: const [
+                            children: [
                               Text(
                                 'Cerrar Sesión',
                                 style: TextStyle(
-                                  color: Colors.redAccent,
+                                  color: c.danger,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              SizedBox(width: 8),
-                              Icon(Icons.logout,
-                                  color: Colors.redAccent, size: 18),
+                              const SizedBox(width: 8),
+                              Icon(Icons.logout, color: c.danger, size: 18),
                             ],
                           ),
                         ),
@@ -417,14 +457,14 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                               Text(
                                 'Eliminar cuenta',
                                 style: TextStyle(
-                                  color: Colors.redAccent,
+                                  color: c.danger,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Icon(Icons.delete_forever_outlined,
-                                  color: Colors.redAccent.withValues(alpha: 0.8),
+                                  color: c.danger.withValues(alpha: 0.8),
                                   size: 17),
                             ],
                           ),
