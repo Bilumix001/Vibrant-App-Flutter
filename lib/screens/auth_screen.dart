@@ -10,9 +10,9 @@ const _greenBright = Color(0xFF05c46b);
 const _greenLight  = Color(0xFF34d399);
 
 // Colores dinámicos según tema
-Color _bg(bool d)          => d ? const Color(0xFF0A0A0A) : const Color(0xFFF5FFF9);
-Color _surface(bool d)     => d ? const Color(0xFF141414) : Colors.white;
-Color _fieldFill(bool d)   => d ? const Color(0xFF1E1E1E) : const Color(0xFFF0FDF4);
+Color _bg(bool d)          => d ? const Color(0xFF08110E) : const Color(0xFFF4FAF6);
+Color _surface(bool d)     => d ? const Color(0xFF111D18) : Colors.white;
+Color _fieldFill(bool d)   => d ? const Color(0xFF17261F) : const Color(0xFFF0FDF4);
 Color _textMain(bool d)    => d ? Colors.white             : const Color(0xFF064E3B);
 Color _textSub(bool d)     => d ? Colors.white54           : Colors.black45;
 Color _labelColor(bool d)  => d ? Colors.white38           : Colors.black38;
@@ -234,6 +234,38 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               setState(() => _obscure = !_obscure),
                         ),
                       ),
+
+                      // Aviso informativo (p. ej. cuenta eliminada)
+                      if (authState.notice != null) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _greenBright.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: _greenBright.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle_outline,
+                                  color: _greenBright, size: 15),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  authState.notice!,
+                                  style: TextStyle(
+                                    color: _textMain(isDark)
+                                        .withValues(alpha: 0.8),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
 
                       // Error
                       if (authState.error != null) ...[

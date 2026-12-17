@@ -10,14 +10,15 @@ import '../providers/chat_provider.dart';
 import '../providers/theme_provider.dart';
 import '../models/conversation_model.dart';
 import 'chat_screen_new.dart';
+import '../theme/app_colors.dart';
 
 // ── PALETA ────────────────────────────────────────────
 const _greenDark   = Color(0xFF047857);
 const _greenBright = Color(0xFF05c46b);
 const _greenLight  = Color(0xFF34d399);
 
-Color _bg(bool d)            => d ? const Color(0xFF141414) : const Color(0xFFF5FFF9);
-Color _surface(bool d)       => d ? const Color(0xFF141414) : const Color(0xFFE8FFF2);
+Color _bg(bool d)            => d ? const Color(0xFF111D18) : const Color(0xFFF4FAF6);
+Color _surface(bool d)       => d ? const Color(0xFF111D18) : const Color(0xFFE4F4EC);
 Color _textPrimary(bool d)   => d ? Colors.white             : const Color(0xFF064E3B);
 Color _textSecondary(bool d) => d ? Colors.white54           : Colors.black45;
 Color _border(bool d)        => d
@@ -93,7 +94,12 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     );
 
     if (confirmed == true && mounted) {
-      await ref.read(conversationProvider.notifier).delete(conv.id);
+      final error = await ref.read(conversationProvider.notifier).delete(conv.id);
+      if (error != null && mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
+          SnackBar(content: Text('No se pudo eliminar: $error')),
+        );
+      }
     }
   }
 
@@ -104,16 +110,22 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
 
     return Container(
       color: _bg(isDark),
-      child: convState.isLoading
+      child: convState.isLoading && convState.conversations.isEmpty
           ? Center(
               child: CircularProgressIndicator(color: _greenBright),
             )
+          : convState.error != null && convState.conversations.isEmpty
+              ? _ErrorState(
+                  isDark:  isDark,
+                  message: convState.error!,
+                  onRetry: () => ref.read(conversationProvider.notifier).load(),
+                )
           : convState.conversations.isEmpty
               ? _EmptyState(isDark: isDark, onNew: () => _openChat())
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                   itemCount: convState.conversations.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, i) {
                     final conv = convState.conversations[i];
                     return _ConvTile(
@@ -184,6 +196,10 @@ class _ConvTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: _greenDark.withValues(alpha: isDark ? 0.2 : 0.12),
+                  border: Border.all(
+                    color: AppColors.teal.withValues(alpha: 0.45),
+                    width: 1.2,
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Image.asset(
@@ -288,6 +304,48 @@ class _EmptyState extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+// ── ERROR AL CARGAR ───────────────────────────────────
+class _ErrorState extends StatelessWidget {
+  final bool isDark;
+  final String message;
+  final VoidCallback onRetry;
+  const _ErrorState({required this.isDark, required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off_rounded,
+                size: 52,
+                color: _greenDark.withValues(alpha: isDark ? 0.5 : 0.35)),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _textSecondary(isDark), fontSize: 15),
+            ),
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: onRetry,
+              child: const Text(
+                'Reintentar',
+                style: TextStyle(
+                  color: _greenLight,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

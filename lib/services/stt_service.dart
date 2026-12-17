@@ -1,34 +1,34 @@
-import 'dart:convert';
+import 'dart:io';
+
 import 'package:http/http.dart' as http;
-import '../Config/app_config.dart';
-import 'auth_service.dart';
+
+import 'api_client.dart';
 
 class SttService {
-  final _auth = AuthService();
+  final _api = ApiClient.instance;
 
+  /// Transcribe un WAV. Lanza [ApiException] (400 si no se entendió el audio).
   Future<String> transcribe(String audioPath) async {
-    final token   = await _auth.getAccessToken();
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('${AppConfig.baseUrl}/api/stt/'),
-    );
+    // Se lee una vez: si hay que reintentar tras renovar el token,
+    // se arma otra petición con los mismos bytes.
+    final bytes  = await File(audioPath).readAsBytes();
+    final client = http.Client();
+    try {
+      final streamed = await _api.send(client, (headers) {
+        final request = http.MultipartRequest('POST', _api.uri('/api/stt/'));
+        final auth = headers['Authorization'];
+        if (auth != null) request.headers['Authorization'] = auth;
+        request.files.add(
+          http.MultipartFile.fromBytes('audio', bytes, filename: 'audio.wav'),
+        );
+        return request;
+      });
 
-    request.headers['Authorization'] = 'Bearer $token';
-    request.files.add(
-      await http.MultipartFile.fromPath(
-        'audio',
-        audioPath,
-        filename: 'audio.wav',
-      ),
-    );
-
-    final streamedResponse = await request.send();
-    final response         = await http.Response.fromStream(streamedResponse);
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
-      return data['texto'];
+      final res  = await http.Response.fromStream(streamed);
+      final data = ApiClient.decode(res) as Map<String, dynamic>;
+      return (data['texto'] as String? ?? '').trim();
+    } finally {
+      client.close();
     }
-    throw Exception('Error STT: ${response.statusCode}');
   }
 }

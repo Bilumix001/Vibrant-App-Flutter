@@ -1,45 +1,38 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import '../Config/app_config.dart';
 import '../models/conversation_model.dart';
 import '../models/message.dart';
-import 'auth_service.dart';
+import 'api_client.dart';
 
 class ConversationService {
-  final _auth = AuthService();
+  final _api = ApiClient.instance;
 
   Future<List<ConversationModel>> getConversations() async {
-    final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/chat/conversations/'),
-      headers: await _auth.authHeaders(),
-    );
-    if (res.statusCode == 200) {
-      final List data = jsonDecode(utf8.decode(res.bodyBytes));
-      return data.map((e) => ConversationModel.fromJson(e)).toList();
-    }
-    throw Exception('Error al cargar conversaciones');
+    final res  = await _api.get('/api/chat/conversations/');
+    final data = ApiClient.decode(res) as List;
+    return data
+        .map((e) => ConversationModel.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<List<Message>> getMessages(int conversationId) async {
-    final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/chat/conversations/$conversationId/'),
-      headers: await _auth.authHeaders(),
-    );
-    if (res.statusCode == 200) {
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
-      final List msgs = data['messages'];
-      return msgs.map((m) => Message(
-        text: m['text'],
-        role: m['role'] == 'user' ? MessageRole.user : MessageRole.assistant,
-      )).toList();
-    }
-    throw Exception('Error al cargar mensajes');
+    final res  = await _api.get('/api/chat/conversations/$conversationId/');
+    final data = ApiClient.decode(res) as Map<String, dynamic>;
+    final msgs = (data['messages'] as List?) ?? const [];
+    return msgs.map((m) {
+      final map = m as Map<String, dynamic>;
+      return Message(
+        text: map['text'] as String? ?? '',
+        role: map['role'] == 'user' ? MessageRole.user : MessageRole.assistant,
+        sources: (map['fuentes'] as List?)?.map((e) => e.toString()).toList() ??
+            const [],
+        timestamp: DateTime.tryParse(map['created_at'] as String? ?? '')?.toLocal(),
+      );
+    }).toList();
   }
 
+  /// Lanza [ApiException] si el servidor no la eliminó.
   Future<void> deleteConversation(int id) async {
-    await http.delete(
-      Uri.parse('${AppConfig.baseUrl}/api/chat/conversations/$id/'),
-      headers: await _auth.authHeaders(),
-    );
+    final res = await _api.delete('/api/chat/conversations/$id/');
+    // 404: ya no existía; para el usuario el resultado es el mismo
+    ApiClient.decode(res, ok: const {204, 404});
   }
 }

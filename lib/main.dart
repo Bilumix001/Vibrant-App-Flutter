@@ -10,6 +10,8 @@ void main() {
   runApp(const ProviderScope(child: MyApp()));
 }
 
+final _navigatorKey = GlobalKey<NavigatorState>();
+
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
@@ -18,7 +20,16 @@ class MyApp extends ConsumerWidget {
     final authState = ref.watch(authProvider);
     final isDark    = ref.watch(themeProvider);
 
+    // Al cerrar sesión, expirar o eliminar la cuenta se cierran las pantallas
+    // y diálogos abiertos encima (chat, drawer...) para mostrar el login.
+    ref.listen<AuthState>(authProvider, (prev, next) {
+      if (prev?.isAuthenticated == true && !next.isAuthenticated) {
+        _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      }
+    });
+
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       theme:     _buildTheme(false), // light
       darkTheme: _buildTheme(true),  // dark
@@ -34,15 +45,15 @@ class MyApp extends ConsumerWidget {
   ThemeData _buildTheme(bool isDark) {
     return isDark
         ? ThemeData.dark().copyWith(
-            scaffoldBackgroundColor: const Color(0xFF0A0A0A),
+            scaffoldBackgroundColor: const Color(0xFF08110E),
             appBarTheme: const AppBarTheme(
-              backgroundColor: Color(0xFF0A0A0A),
+              backgroundColor: Color(0xFF08110E),
               foregroundColor: Colors.white,
               elevation: 0,
             ),
           )
         : ThemeData.light().copyWith(
-            scaffoldBackgroundColor: const Color(0xFFF5FFF9),
+            scaffoldBackgroundColor: const Color(0xFFF4FAF6),
             appBarTheme: const AppBarTheme(
               backgroundColor: Color(0xFF047857),
               foregroundColor: Colors.white,

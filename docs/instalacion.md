@@ -39,6 +39,17 @@ class AppConfig {
 }
 ```
 
+> Android solo permite HTTP sin cifrar hacia las direcciones listadas en
+> `android/app/src/main/res/xml/network_security_config.xml`. Si pruebas con un
+> teléfono contra tu PC (`192.168.x.x`), agrega esa IP al archivo.
+
+### Tests
+
+```bash
+flutter analyze
+flutter test
+```
+
 ### 3. Permisos Android
 
 El archivo `android/app/src/main/AndroidManifest.xml` debe incluir:
